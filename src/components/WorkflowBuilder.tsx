@@ -7,7 +7,7 @@ interface WorkflowBuilderProps {
 }
 
 export default function WorkflowBuilder({ workflowId, onClose }: WorkflowBuilderProps) {
-  const [workflow, setWorkflow] = useState({
+  const [workflow, setWorkflow] = useState<{ name: string; description: string; trigger: { event: string; entity: string }; conditions: any[]; actions: any[]; isActive: boolean }>({
     name: '',
     description: '',
     trigger: { event: '', entity: '' },

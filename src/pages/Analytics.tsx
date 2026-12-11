@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 export default function Analytics() {
@@ -104,7 +104,7 @@ export default function Analytics() {
         <div className="bg-white rounded-lg shadow p-6">
           <h3 className="text-lg font-semibold mb-4">Activity Breakdown</h3>
           <div className="space-y-2">
-            {Object.entries(activities.activityByType).map(([type, count]) => (
+            {(Object.entries(activities.activityByType) as [string, number][]).map(([type, count]) => (
               <div key={type} className="flex justify-between items-center">
                 <span className="text-sm text-gray-600 capitalize">
                   {type.replace('_', ' ')}
@@ -114,7 +114,7 @@ export default function Analytics() {
                     <div
                       className="bg-blue-600 h-2 rounded-full"
                       style={{
-                        width: `${(count / Math.max(...Object.values(activities.activityByType))) * 100}%`
+                        width: `${(count / Math.max(...(Object.values(activities.activityByType) as number[]))) * 100}%`
                       }}
                     />
                   </div>

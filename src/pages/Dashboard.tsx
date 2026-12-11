@@ -48,7 +48,7 @@ export const Dashboard: React.FC = () => {
           ticketsService.getTickets(),
         ]);
 
-        const totalRevenue = opportunities.reduce((sum, opp) => sum + (opp.amount || 0), 0);
+        const totalRevenue = opportunities.reduce((sum, opp) => sum + ((opp as any).amount ?? opp.value ?? 0), 0);
 
         setStats({
           totalContacts: contacts.length,

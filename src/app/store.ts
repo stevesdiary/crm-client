@@ -3,7 +3,7 @@ import { configureStore } from '@reduxjs/toolkit'
 export const store = configureStore({
   reducer: {
     // Temporary dummy reducer to fix the error
-    app: (state = {}, action: any) => state,
+    app: (state = {}, _action: unknown) => state,
   },
 })
 

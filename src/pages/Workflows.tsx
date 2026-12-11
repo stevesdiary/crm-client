@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import WorkflowBuilder from '../components/WorkflowBuilder';
 
@@ -219,7 +219,7 @@ export default function Workflows() {
 
       {showBuilder && (
         <WorkflowBuilder
-          workflowId={editingWorkflow}
+          workflowId={editingWorkflow ?? undefined}
           onClose={handleCloseBuilder}
         />
       )}

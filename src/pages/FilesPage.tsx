@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Upload, Download, Share2, Trash2, Clock, FileText } from 'lucide-react';
 
 interface Document {
@@ -12,22 +12,11 @@ interface Document {
   versions?: Document[];
 }
 
-interface FileShare {
-  id: string;
-  token: string;
-  expiresAt: string;
-  isActive: boolean;
-  accessCount: number;
-  creator: { fullName: string };
-  url?: string;
-}
-
 export default function FilesPage() {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [shareModal, setShareModal] = useState<{ show: boolean; docId: string | null }>({ show: false, docId: null });
-  const [shares, setShares] = useState<FileShare[]>([]);
 
   useEffect(() => {
     fetchDocuments();

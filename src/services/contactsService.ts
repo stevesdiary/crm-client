@@ -1,5 +1,4 @@
 import { api } from './api';
-import { Contact } from '../types/api';
 
 export const contactsService = {
   async getContacts(params: { search?: string; page?: number; limit?: number }) {

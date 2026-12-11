@@ -14,7 +14,7 @@ interface Webhook {
 
 export default function Webhooks() {
   const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{ name: string; url: string; events: string[] }>({
     name: '',
     url: '',
     events: []

@@ -7,7 +7,7 @@ const activities = [
   { id: 3, user: 'Peter Jones', action: 'closed an opportunity', time: '5 hours ago' },
 ];
 
-const ActivityTimeline: React.FC = () => {
+const ActivityTimeline: React.FC<{ entityType?: string; entityId?: string }> = () => {
   return (
     <Card className="shadow-lg">
       <CardContent>
