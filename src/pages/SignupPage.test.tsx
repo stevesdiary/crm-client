@@ -1,18 +1,15 @@
 import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import SignupPage from './SignupPage';
-import { describe, it, expect } from 'vitest';
-import { BrowserRouter } from 'react-router-dom';
 
 describe('SignupPage', () => {
-  it('renders the signup form', () => {
-    render(
-      <BrowserRouter>
-        <SignupPage />
-      </BrowserRouter>
-    );
-    expect(screen.getByLabelText(/Email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText('Password')).toBeInTheDocument();
-    expect(screen.getByLabelText(/Confirm Password/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sign Up/i })).toBeInTheDocument();
+  it('collects what is needed to create a workspace', () => {
+    render(<MemoryRouter><SignupPage /></MemoryRouter>);
+    expect(screen.getByLabelText(/Company name/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Workspace name/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Work email/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Password/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create workspace/i })).toBeDisabled();
   });
 });
