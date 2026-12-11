@@ -1,216 +1,88 @@
-import React, { useState, useEffect } from 'react';
-import { Plus, Check, X, RefreshCw, Trash2 } from 'lucide-react';
+import { Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
+import Grid from '@mui/material/Grid';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ApiOutlined, BankOutlined, CloudServerOutlined, MailOutlined, MessageOutlined, SafetyOutlined } from '@ant-design/icons';
+import { PageHeader, StatusChip, useToast } from '../components/ui';
+import { usePermissions } from '../hooks/usePermissions';
+import { crm } from '../services/crm';
+import { errorMessage } from '../lib/format';
 
-interface Integration {
-  id: string;
-  provider: string;
-  name: string;
-  isActive: boolean;
-  lastSync: string | null;
-  hasCredentials: boolean;
-}
+const CATEGORY: Record<string, { label: string; icon: JSX.Element }> = {
+  chat: { label: 'Team chat', icon: <MessageOutlined /> }, email: { label: 'Email & calendar', icon: <MailOutlined /> },
+  accounting: { label: 'Accounting', icon: <BankOutlined /> }, erp: { label: 'ERP', icon: <CloudServerOutlined /> },
+};
 
-interface Provider {
-  provider: string;
-  name: string;
-  description: string;
-  fields: string[];
+function ConnectDialog({ provider, onClose }: { provider: any | null; onClose: () => void }) {
+  const toast = useToast(); const qc = useQueryClient();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const connect = useMutation({
+    mutationFn: () => crm.connectIntegration({ provider: provider.provider, credentials: values }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['integrations'] }); toast(`${provider.label} connected`); setValues({}); onClose(); },
+    onError: (e) => setError(errorMessage(e)),
+  });
+  return (
+    <Dialog open={!!provider} onClose={onClose} fullWidth maxWidth="xs">
+      <form onSubmit={(e) => { e.preventDefault(); setError(''); connect.mutate(); }}>
+        <DialogTitle>Connect {provider?.label}</DialogTitle>
+        <DialogContent>
+          <Alert severity="info" icon={<SafetyOutlined />} sx={{ mb: 2 }}>Credentials are encrypted before they are stored and are never shown again.</Alert>
+          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          <Stack spacing={2}>
+            {provider?.fields.map((f: any) => <TextField key={f.key} required fullWidth label={f.label} type={f.secret ? 'password' : 'text'} autoComplete="off" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />)}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}><Button color="inherit" onClick={onClose}>Cancel</Button><Button type="submit" variant="contained" disabled={connect.isPending}>{connect.isPending ? 'Connecting…' : 'Connect'}</Button></DialogActions>
+      </form>
+    </Dialog>
+  );
 }
 
 export default function IntegrationsPage() {
-  const [integrations, setIntegrations] = useState<Integration[]>([]);
-  const [providers, setProviders] = useState<Provider[]>([]);
-  const [showModal, setShowModal] = useState(false);
-  const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null);
-  const [formData, setFormData] = useState<any>({});
-
-  useEffect(() => {
-    fetchIntegrations();
-    fetchProviders();
-  }, []);
-
-  const fetchIntegrations = async () => {
-    const response = await fetch('/api/v1/integrations', {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-    });
-    const data = await response.json();
-    setIntegrations(data);
-  };
-
-  const fetchProviders = async () => {
-    const response = await fetch('/api/v1/integrations/providers', {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-    });
-    const data = await response.json();
-    setProviders(data);
-  };
-
-  const handleCreate = async () => {
-    await fetch('/api/v1/integrations', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${localStorage.getItem('token')}`,
-      },
-      body: JSON.stringify({
-        provider: selectedProvider?.provider,
-        name: formData.name,
-        config: {},
-        credentials: formData,
-      }),
-    });
-    setShowModal(false);
-    setFormData({});
-    fetchIntegrations();
-  };
-
-  const handleTest = async (id: string) => {
-    const response = await fetch(`/api/v1/integrations/${id}/test`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-    });
-    const result = await response.json();
-    alert(result.message);
-  };
-
-  const handleSync = async (id: string) => {
-    await fetch(`/api/v1/integrations/${id}/sync`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-    });
-    fetchIntegrations();
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this integration?')) return;
-    await fetch(`/api/v1/integrations/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-    });
-    fetchIntegrations();
-  };
+  const { can } = usePermissions();
+  const toast = useToast(); const qc = useQueryClient();
+  const [connecting, setConnecting] = useState<any>(null);
+  const catalog = useQuery({ queryKey: ['integration-catalog'], queryFn: crm.integrationCatalog });
+  const connected = useQuery({ queryKey: ['integrations'], queryFn: crm.integrations });
+  const test = useMutation({ mutationFn: crm.testIntegration, onSuccess: (r) => { toast(r.message, r.success ? 'success' : 'info'); qc.invalidateQueries({ queryKey: ['integrations'] }); } });
+  const remove = useMutation({ mutationFn: crm.removeIntegration, onSuccess: () => { qc.invalidateQueries({ queryKey: ['integrations'] }); toast('Disconnected'); } });
+  const byProvider = new Map((connected.data ?? []).map((i) => [i.provider, i]));
+  const groups = Object.keys(CATEGORY).map((k) => ({ key: k, items: (catalog.data ?? []).filter((p) => p.category === k) })).filter((g) => g.items.length);
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Integrations</h1>
-        <button
-          onClick={() => setShowModal(true)}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2"
-        >
-          <Plus size={16} />
-          Add Integration
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {integrations.map((integration) => (
-          <div key={integration.id} className="bg-white p-6 rounded-lg shadow">
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h3 className="font-bold text-lg">{integration.name}</h3>
-                <p className="text-sm text-gray-600">{integration.provider}</p>
-              </div>
-              {integration.isActive ? (
-                <Check className="text-green-600" size={20} />
-              ) : (
-                <X className="text-red-600" size={20} />
-              )}
-            </div>
-            
-            {integration.lastSync && (
-              <p className="text-xs text-gray-500 mb-4">
-                Last sync: {new Date(integration.lastSync).toLocaleString()}
-              </p>
-            )}
-
-            <div className="flex gap-2">
-              <button
-                onClick={() => handleTest(integration.id)}
-                className="flex-1 bg-gray-100 text-gray-700 px-3 py-2 rounded text-sm hover:bg-gray-200"
-              >
-                Test
-              </button>
-              <button
-                onClick={() => handleSync(integration.id)}
-                className="flex-1 bg-blue-100 text-blue-700 px-3 py-2 rounded text-sm hover:bg-blue-200 flex items-center justify-center gap-1"
-              >
-                <RefreshCw size={14} />
-                Sync
-              </button>
-              <button
-                onClick={() => handleDelete(integration.id)}
-                className="bg-red-100 text-red-700 px-3 py-2 rounded text-sm hover:bg-red-200"
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-          <div className="bg-white p-6 rounded-lg w-96 max-h-[80vh] overflow-y-auto">
-            <h3 className="text-lg font-bold mb-4">Add Integration</h3>
-            
-            {!selectedProvider ? (
-              <div className="space-y-2">
-                {providers.map((provider) => (
-                  <button
-                    key={provider.provider}
-                    onClick={() => setSelectedProvider(provider)}
-                    className="w-full text-left p-4 border rounded hover:bg-gray-50"
-                  >
-                    <div className="font-bold">{provider.name}</div>
-                    <div className="text-sm text-gray-600">{provider.description}</div>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <input
-                  type="text"
-                  placeholder="Integration Name"
-                  value={formData.name || ''}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full border rounded px-3 py-2"
-                />
-                
-                {selectedProvider.fields.map((field) => (
-                  <input
-                    key={field}
-                    type={field.includes('secret') || field.includes('token') ? 'password' : 'text'}
-                    placeholder={field}
-                    value={formData[field] || ''}
-                    onChange={(e) => setFormData({ ...formData, [field]: e.target.value })}
-                    className="w-full border rounded px-3 py-2"
-                  />
-                ))}
-
-                <div className="flex gap-2">
-                  <button
-                    onClick={handleCreate}
-                    className="flex-1 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-                  >
-                    Create
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowModal(false);
-                      setSelectedProvider(null);
-                      setFormData({});
-                    }}
-                    className="flex-1 bg-gray-300 text-gray-700 px-4 py-2 rounded hover:bg-gray-400"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+    <>
+      <PageHeader title="Integrations" subtitle="Connect the tools your team already uses. Connections are private to your workspace." />
+      {groups.map((g) => (
+        <Box key={g.key} sx={{ mb: 3.5 }}>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}><Box sx={{ color: 'primary.main' }}>{CATEGORY[g.key].icon}</Box><Typography variant="h6">{CATEGORY[g.key].label}</Typography></Stack>
+          <Grid container spacing={2}>
+            {g.items.map((p) => {
+              const conn = byProvider.get(p.provider);
+              return (
+                <Grid item xs={12} sm={6} lg={4} key={p.provider}>
+                  <Card sx={{ p: 2.25, height: '100%', display: 'flex', flexDirection: 'column' }}>
+                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start"><Typography variant="subtitle1">{p.label}</Typography>{conn ? <StatusChip value={conn.status} /> : !p.live && <Chip size="small" variant="outlined" label="Coming soon" />}</Stack>
+                    <Typography variant="body2" color="text.secondary" sx={{ flex: 1, my: 1 }}>{p.help}</Typography>
+                    {conn?.lastError && <Alert severity="warning" sx={{ mb: 1 }}>{conn.lastError}</Alert>}
+                    {can('integrations:write') && (
+                      <Stack direction="row" spacing={1}>
+                        {conn ? <>
+                          {p.live && <Button size="small" variant="outlined" onClick={() => test.mutate(conn.id)} disabled={test.isPending}>Send test</Button>}
+                          <Button size="small" onClick={() => setConnecting(p)}>Update</Button>
+                          <Button size="small" color="error" onClick={() => remove.mutate(conn.id)}>Disconnect</Button>
+                        </> : <Button size="small" variant="contained" startIcon={<ApiOutlined />} onClick={() => setConnecting(p)}>Connect</Button>}
+                      </Stack>
+                    )}
+                  </Card>
+                </Grid>
+              );
+            })}
+          </Grid>
+        </Box>
+      ))}
+      <Alert severity="info">Slack and Microsoft Teams alerts are live today: you'll be notified about accepted quotes and urgent tickets. Credentials for the other tools can be stored now; their sync arrives next.</Alert>
+      <ConnectDialog provider={connecting} onClose={() => setConnecting(null)} />
+    </>
   );
 }
