@@ -1,22 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import { Alert, Snackbar } from '@mui/material';
+import { useEffect, useState } from 'react';
 import { setupOfflineDetection } from '../utils/pwa';
 
-export const OfflineIndicator: React.FC = () => {
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-
-  useEffect(() => {
-    const cleanup = setupOfflineDetection(setIsOnline);
-    return cleanup;
-  }, []);
-
-  if (isOnline) return null;
-
+/** Gentle heads-up when the connection drops (the app is installable and works on flaky mobile networks). */
+export const OfflineIndicator = () => {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => setupOfflineDetection(setOnline), []);
   return (
-    <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-yellow-500 text-white px-4 py-2 rounded-lg shadow-lg z-50">
-      <div className="flex items-center gap-2">
-        <span>⚠️</span>
-        <span>You are offline. Some features may be unavailable.</span>
-      </div>
-    </div>
+    <Snackbar open={!online} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+      <Alert severity="warning" variant="filled">You're offline. Changes will work again once you reconnect.</Alert>
+    </Snackbar>
   );
 };
+
+export default OfflineIndicator;
