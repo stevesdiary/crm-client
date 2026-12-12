@@ -1,0 +1,4 @@
+# Which dependencies may run install scripts (pnpm blocks them by default).
+allowBuilds:
+  esbuild: true     # platform binary used by Vite
+  cypress: false    # only needed for e2e runs; install on demand
